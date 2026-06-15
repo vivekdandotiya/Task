@@ -5,6 +5,7 @@ import authRouter from './routes/authRoutes.js';
 import groupRouter from './routes/groupRoutes.js';
 import expenseRouter from './routes/expenseRoutes.js';
 import settlementRouter from './routes/settlementRoutes.js';
+import importRouter from './routes/importRoutes.js';
 
 dotenv.config();
 
@@ -18,6 +19,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/groups', groupRouter);
 app.use('/api', expenseRouter);
 app.use('/api', settlementRouter);
+app.use('/api', importRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Shared Expenses API is running' });
