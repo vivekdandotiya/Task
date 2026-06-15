@@ -8,6 +8,7 @@ import {
   addMember,
   removeMember,
   getMembershipHistory,
+  getGroupBalancesController,
 } from '../controllers/groupController.js';
 import { authenticateJWT } from '../middleware/authMiddleware.js';
 
@@ -24,5 +25,6 @@ router.delete('/:id', deleteGroup);
 router.post('/:id/members', addMember as any);
 router.delete('/:id/members/:memberId', removeMember as any);
 router.get('/:id/members/history', getMembershipHistory as any);
+router.get('/:id/balances', getGroupBalancesController as any);
 
 export default router;

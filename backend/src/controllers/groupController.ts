@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../services/db.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
+import { calculateGroupBalances } from '../services/balanceService.js';
 
 export const createGroup = async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -365,6 +366,32 @@ export const getMembershipHistory = async (req: AuthenticatedRequest, res: Respo
   } catch (error: any) {
     console.error('Get membership history error:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const getGroupBalancesController = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id: groupId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    // Verify membership
+    const membership = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId } },
+    });
+
+    if (!membership) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const summary = await calculateGroupBalances(groupId);
+    res.json(summary);
+  } catch (error: any) {
+    console.error('Get group balances controller error:', error);
+    res.status(500).json({ error: error.message || 'Internal server error' });
   }
 };
 
