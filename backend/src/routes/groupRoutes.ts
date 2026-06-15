@@ -5,6 +5,9 @@ import {
   getGroupById,
   updateGroup,
   deleteGroup,
+  addMember,
+  removeMember,
+  getMembershipHistory,
 } from '../controllers/groupController.js';
 import { authenticateJWT } from '../middleware/authMiddleware.js';
 
@@ -17,5 +20,9 @@ router.get('/', getGroups);
 router.get('/:id', getGroupById);
 router.put('/:id', updateGroup);
 router.delete('/:id', deleteGroup);
+
+router.post('/:id/members', addMember as any);
+router.delete('/:id/members/:memberId', removeMember as any);
+router.get('/:id/members/history', getMembershipHistory as any);
 
 export default router;

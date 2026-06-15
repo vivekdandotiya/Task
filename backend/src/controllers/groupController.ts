@@ -194,3 +194,177 @@ export const deleteGroup = async (req: AuthenticatedRequest, res: Response) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 };
+
+export const addMember = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id: groupId } = req.params;
+    const { email, role, joinedAt } = req.body;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    if (!email) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    // Verify requesting user is part of the group
+    const requester = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId } },
+    });
+
+    if (!requester) {
+      return res.status(403).json({ error: 'Only group members can add others' });
+    }
+
+    // Find user by email
+    let user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    // If user doesn't exist, create a dummy/temporary user
+    if (!user) {
+      // Generate a temporary name from email
+      const name = email.split('@')[0];
+      const dummyPassword = Math.random().toString(36).slice(-8);
+      const passwordHash = await import('bcryptjs').then(b => b.default.hash(dummyPassword, 10));
+      user = await prisma.user.create({
+        data: {
+          email,
+          name,
+          passwordHash,
+        },
+      });
+    }
+
+    // Check if membership already exists
+    const existingMembership = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId: user.id } },
+    });
+
+    if (existingMembership) {
+      if (!existingMembership.leftAt) {
+        return res.status(400).json({ error: 'User is already an active member of this group' });
+      }
+
+      // Rejoin: clear leftAt and reset joinedAt
+      const updated = await prisma.groupMember.update({
+        where: { id: existingMembership.id },
+        data: {
+          leftAt: null,
+          joinedAt: joinedAt ? new Date(joinedAt) : new Date(),
+          role: role || 'MEMBER',
+        },
+      });
+      return res.json(updated);
+    }
+
+    // Create new membership
+    const newMember = await prisma.groupMember.create({
+      data: {
+        groupId,
+        userId: user.id,
+        role: role || 'MEMBER',
+        joinedAt: joinedAt ? new Date(joinedAt) : new Date(),
+        leftAt: null,
+      },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true },
+        },
+      },
+    });
+
+    res.status(201).json(newMember);
+  } catch (error: any) {
+    console.error('Add member error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const removeMember = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id: groupId, memberId } = req.params; // memberId is the userId to remove
+    const { leftAt } = req.body;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    // Verify group exists
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+      include: { members: true },
+    });
+
+    if (!group) {
+      return res.status(404).json({ error: 'Group not found' });
+    }
+
+    // Check permissions: requesting user must be group OWNER or the member themselves
+    const requester = group.members.find((m) => m.userId === userId);
+    if (!requester || (requester.role !== 'OWNER' && requester.userId !== memberId)) {
+      return res.status(403).json({ error: 'Only owners or the member themselves can leave/remove members' });
+    }
+
+    const memberToUpdate = group.members.find((m) => m.userId === memberId);
+    if (!memberToUpdate) {
+      return res.status(404).json({ error: 'Member not found in this group' });
+    }
+
+    if (memberToUpdate.leftAt) {
+      return res.status(400).json({ error: 'Member is already inactive' });
+    }
+
+    // Soft-delete by setting leftAt date
+    const updated = await prisma.groupMember.update({
+      where: { id: memberToUpdate.id },
+      data: {
+        leftAt: leftAt ? new Date(leftAt) : new Date(),
+      },
+    });
+
+    res.json(updated);
+  } catch (error: any) {
+    console.error('Remove member error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const getMembershipHistory = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id: groupId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    // Verify requesting user belongs to the group
+    const requester = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId } },
+    });
+
+    if (!requester) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const members = await prisma.groupMember.findMany({
+      where: { groupId },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true },
+        },
+      },
+      orderBy: { joinedAt: 'asc' },
+    });
+
+    res.json(members);
+  } catch (error: any) {
+    console.error('Get membership history error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
