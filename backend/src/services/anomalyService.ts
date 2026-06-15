@@ -2,7 +2,7 @@ import { RawCSVRow } from '../utils/csvParser.js';
 
 export interface AnomalyLogEntry {
   rowIndex: number;
-  description: string;
+  description?: string;
   anomalyType: 
     | 'DUPLICATE'
     | 'MISSING_FIELD'

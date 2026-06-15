@@ -382,7 +382,7 @@ export const commitImport = async (req: AuthenticatedRequest, res: Response) => 
           },
         });
 
-        const anomalyText = rowAnomalies.map(a => a.details).join(', ');
+        const anomalyText = rowAnomalies.map((a: any) => a.details).join(', ');
         await prisma.importLogDetail.create({
           data: {
             importLogId: importLog.id,
