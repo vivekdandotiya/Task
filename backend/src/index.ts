@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import authRouter from './routes/authRoutes.js';
 import groupRouter from './routes/groupRoutes.js';
+import expenseRouter from './routes/expenseRoutes.js';
 
 dotenv.config();
 
@@ -14,6 +15,7 @@ app.use(express.json());
 
 app.use('/api/auth', authRouter);
 app.use('/api/groups', groupRouter);
+app.use('/api', expenseRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Shared Expenses API is running' });
