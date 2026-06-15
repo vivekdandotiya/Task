@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../services/db.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
+import { calculateSplits } from '../services/splitService.js';
 
 export const createExpense = async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -70,17 +71,8 @@ export const createExpense = async (req: AuthenticatedRequest, res: Response) =>
       }
     }
 
-    // Stub for split calculations (will be implemented in Commit 11)
-    // We will calculate a simple equal split for now, but save raw values
-    const splitCount = participants.length;
-    const computedParticipants = participants.map((p: any) => {
-      const shareValue = p.shareValue !== undefined ? p.shareValue : 1;
-      return {
-        userId: p.userId,
-        amount: amount / splitCount, // Default fallback
-        shareValue,
-      };
-    });
+    // Calculate splits using our split calculation service
+    const computedParticipants = calculateSplits(parseFloat(amount.toString()), splitType, participants);
 
     const expense = await prisma.expense.create({
       data: {
@@ -220,15 +212,7 @@ export const updateExpense = async (req: AuthenticatedRequest, res: Response) =>
         where: { expenseId: id },
       });
 
-      const splitCount = participants.length;
-      const computedParticipants = participants.map((p: any) => {
-        const shareValue = p.shareValue !== undefined ? p.shareValue : 1;
-        return {
-          userId: p.userId,
-          amount: updatedAmount / splitCount, // Default fallback
-          shareValue,
-        };
-      });
+      const computedParticipants = calculateSplits(updatedAmount, updatedSplitType, participants);
 
       await prisma.expenseParticipant.createMany({
         data: computedParticipants.map((p) => ({
